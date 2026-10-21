@@ -5,6 +5,8 @@ export const DEFAULTS = {
   spreadThreshold: 15, // judges disagree when the spread (standard deviation, 0 to 100 scale) is above this
   defaultMax: 10, // the most a criterion can score when the header does not say
   leanThreshold: 8, // a judge is harsh or lenient when they sit this many points from the others on the same entries
+  minScoresToAdjust: 3, // a judge needs at least this many scores before their scores are adjusted
+  minJudgeSpread: 2, // ...and their totals must spread by more than this (0 to 100 scale); otherwise raw scores are used
 };
 
 export const ENTRY_ALIASES = {
@@ -310,6 +312,8 @@ export function analyse({
   minJudges = DEFAULTS.minJudges,
   spreadThreshold = DEFAULTS.spreadThreshold,
   leanThreshold = DEFAULTS.leanThreshold,
+  minScoresToAdjust = DEFAULTS.minScoresToAdjust,
+  minJudgeSpread = DEFAULTS.minJudgeSpread,
 } = {}) {
   const issues = [];
   const columns = new Set(criteria.map((c) => keyOf(c.name)));
@@ -317,7 +321,13 @@ export function analyse({
   for (const r of full) {
     if (criteria.length && !columns.has(keyOf(r.name))) issues.push(issue("error", null, `The rubric has ${r.name}, but the scores list has no ${r.name} column. It was left out.`));
   }
-  const used = full.filter((r) => r.weight >= 0 && r.max > 0 && (!criteria.length || columns.has(keyOf(r.name))));
+  const validWeight = (r) => typeof r.weight === "number" && Number.isFinite(r.weight) && r.weight >= 0;
+  const validMax = (r) => typeof r.max === "number" && Number.isFinite(r.max) && r.max > 0;
+  for (const r of full) {
+    if (!validWeight(r)) issues.push(issue("error", null, `The weight for ${r.name} must be a number of 0 or more. ${r.name} was left out.`));
+    else if (!validMax(r)) issues.push(issue("error", null, `The max score for ${r.name} must be a number above 0. ${r.name} was left out.`));
+  }
+  const used = full.filter((r) => validWeight(r) && validMax(r) && (!criteria.length || columns.has(keyOf(r.name))));
   const totalWeight = used.reduce((a, r) => a + r.weight, 0);
   if (!(totalWeight > 0)) issues.push(issue("error", null, "Every criterion has a weight of 0. Give at least one a weight above 0."));
   const checked = totalWeight > 0 ? validateScores(scoreRows, entries, used) : { scores: [], issues: [] };
@@ -348,10 +358,10 @@ export function analyse({
     const sd = stdev(raws);
     let note = "";
     if (mine.length === 0) note = "Every score from this judge was left out because of a conflict.";
-    else if (mine.length === 1) note = "Only one score, so it is used as is.";
-    else if (sd < 0.01) note = "Gave every entry the same total, so their scores are used as is.";
+    else if (mine.length < minScoresToAdjust) note = `Only ${mine.length} score${mine.length === 1 ? "" : "s"}. A judge needs at least ${minScoresToAdjust} to be adjusted, so their raw scores are used.`;
+    else if (!(sd > minJudgeSpread)) note = `Their totals are too close together to adjust (spread ${round1(sd)}, needs more than ${minJudgeSpread}), so their raw scores are used.`;
     else if (!(overallSpread > 0)) note = "All scores are the same, so nothing was adjusted.";
-    const adjusted = mine.length > 1 && sd >= 0.01 && overallSpread > 0;
+    const adjusted = mine.length >= minScoresToAdjust && sd > minJudgeSpread && overallSpread > 0;
     for (const s of mine) s.normalised = adjusted ? clamp(overallMean + ((s.raw - m) / sd) * overallSpread) : s.raw;
     for (const s of mine) s.adjusted = adjusted;
     const diffs = mine
@@ -385,7 +395,7 @@ export function analyse({
     if (r.spread !== null && r.spread > spreadThreshold) r.flags.push({ code: "disagree", label: "Judges disagree", detail: `The judges' scores spread by ${round1(r.spread)} points. The limit is ${spreadThreshold}.` });
     if (out.length) r.flags.push({ code: "conflict", label: "Conflict removed", detail: `${out.map((s) => s.judge).join(", ")} declared a conflict, so their score is left out.` });
     const unadjusted = mine.filter((s) => !s.adjusted);
-    if (unadjusted.length && overallSpread > 0) r.flags.push({ code: "raw-used", label: "Raw score used", detail: `${unadjusted.map((s) => s.judge).join(", ")} could not be adjusted, so their raw score counts.` });
+    if (unadjusted.length && overallSpread > 0) r.flags.push({ code: "raw-used", label: "Raw score used", detail: `${unadjusted.map((s) => s.judge).join(", ")} could not be adjusted, so their raw score counts. The Judges panel says why.` });
     return r;
   });
 
@@ -413,7 +423,7 @@ export function analyse({
 
   return {
     issues, rubric: used, entries: order, judges, coverage, tracks, winners,
-    settings: { minJudges, spreadThreshold, leanThreshold },
+    settings: { minJudges, spreadThreshold, leanThreshold, minScoresToAdjust, minJudgeSpread },
     stats: { entries: entries.length, judges: judges.length, scores: kept.length, excluded: checked.scores.length - kept.length, mean: overallMean, spread: overallSpread },
   };
 }

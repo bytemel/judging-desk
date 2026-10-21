@@ -107,19 +107,58 @@ test("a harsh judge and a lenient judge who agree on the order count the same", 
 });
 
 test("normalised scores sit around the overall mean and spread", () => {
-  const r = run("judge,entry_id,Idea\nA,A1,2\nA,A2,4\nB,B1,6\nB,B2,8");
-  assert.equal(round1(r.stats.mean), 50);
-  assert.equal(round1(r.stats.spread), round1(Math.sqrt(500)));
-  assert.equal(round1(find(r, "A1").normalised), round1(50 - Math.sqrt(500)));
+  const r = run("judge,entry_id,Idea\nA,A1,2\nA,A2,3\nA,A3,4\nB,B1,6\nB,B2,7\nA,B2,3\nB,A3,8");
+  const all = [20, 30, 40, 60, 70, 30, 80];
+  const m = all.reduce((x, y) => x + y) / all.length;
+  const sd = Math.sqrt(all.reduce((x, y) => x + (y - m) ** 2, 0) / all.length);
+  assert.equal(round1(r.stats.mean), round1(m));
+  assert.equal(round1(r.stats.spread), round1(sd));
+  const a = [20, 30, 40, 30];
+  const am = 30;
+  const asd = Math.sqrt(a.reduce((x, y) => x + (y - am) ** 2, 0) / a.length);
+  assert.equal(round1(find(r, "A1").judges[0].normalised), round1(m + ((20 - am) / asd) * sd));
 });
 
 test("a judge with one score or the same score every time is used raw and flagged", () => {
-  const r = run("judge,entry_id,Idea\nA,A1,2\nA,A2,6\nOnce,A3,9\nFlat,B1,5\nFlat,B2,5");
+  const r = run("judge,entry_id,Idea\nA,A1,2\nA,A2,6\nA,B2,4\nOnce,A3,9\nFlat,B1,5\nFlat,B2,5\nFlat,A1,5");
   assert.equal(r.judges.find((j) => j.name === "Once").adjusted, false);
-  assert.match(r.judges.find((j) => j.name === "Once").note, /Only one score/);
-  assert.match(r.judges.find((j) => j.name === "Flat").note, /same total/);
+  assert.match(r.judges.find((j) => j.name === "Once").note, /Only 1 score. A judge needs at least 3/);
+  assert.match(r.judges.find((j) => j.name === "Flat").note, /too close together to adjust/);
+  assert.equal(r.judges.find((j) => j.name === "A").adjusted, true);
   assert.equal(find(r, "A3").normalised, 90);
   assert.ok(find(r, "A3").flags.some((f) => f.code === "raw-used"));
+});
+
+test("a judge with only two scores is not stretched to a full spread", () => {
+  const r = run("judge,entry_id,Score (max 100)\nX,A1,70\nX,A2,71\nY,A3,40\nY,B1,95\nY,A1,60\nY,A2,65");
+  const x = r.judges.find((j) => j.name === "X");
+  assert.equal(x.adjusted, false);
+  assert.match(x.note, /Only 2 scores/);
+  const a1 = find(r, "A1").judges.find((j) => j.judge === "X");
+  assert.equal(a1.normalised, 70);
+  assert.equal(r.judges.find((j) => j.name === "Y").adjusted, true);
+});
+
+test("a judge whose totals barely differ is used raw; the minimums can be changed", () => {
+  const scores = "judge,entry_id,Score (max 100)\nX,A1,70\nX,A2,71\nX,A3,72\nY,A1,40\nY,A2,60\nY,A3,90";
+  const r = run(scores);
+  const x = r.judges.find((j) => j.name === "X");
+  assert.equal(x.adjusted, false);
+  assert.match(x.note, /spread 0.8, needs more than 2/);
+  assert.equal(run(scores, { minJudgeSpread: 0.5 }).judges.find((j) => j.name === "X").adjusted, true);
+  assert.equal(run(scores, { minScoresToAdjust: 4 }).judges.find((j) => j.name === "Y").adjusted, false);
+});
+
+test("a criterion with a bad weight or max is reported by name, not dropped silently", () => {
+  const scores = "judge,entry_id,Idea,Craft,Story\nA,A1,5,5,5";
+  const rubric = [{ name: "Idea", weight: 1, max: 10 }, { name: "Craft", weight: -1, max: 10 }, { name: "Story", weight: 1, max: 0 }];
+  const r = run(scores, { rubric });
+  const msgs = r.issues.map((i) => i.message).join(" | ");
+  assert.match(msgs, /The weight for Craft must be a number of 0 or more/);
+  assert.match(msgs, /The max score for Story must be a number above 0/);
+  assert.deepEqual(r.rubric.map((c) => c.name), ["Idea"]);
+  const nan = run(scores, { rubric: [{ name: "Idea", weight: NaN, max: 10 }, { name: "Craft", weight: 1, max: 10 }] });
+  assert.match(nan.issues[0].message, /The weight for Idea/);
 });
 
 test("a declared conflict leaves that score out and flags the entry", () => {

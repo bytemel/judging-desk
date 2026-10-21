@@ -54,8 +54,8 @@ function renderRubric() {
       const id = `rubric-${field}-${i}`;
       const box = el("input", { id, type: "number", min, step: "any", inputmode: "decimal", value: String(r[field]), "aria-label": label });
       box.addEventListener("input", () => {
-        const n = Number(box.value);
-        if (box.value !== "" && Number.isFinite(n)) { r[field] = n; rerun(); }
+        r[field] = box.value.trim() === "" ? NaN : Number(box.value);
+        rerun();
       });
       return box;
     };

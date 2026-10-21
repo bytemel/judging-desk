@@ -21,7 +21,7 @@ The fix is not complicated. Compare each judge with themselves, not with each ot
 ## How the scoring works
 
 1. **One total per judge per entry.** Each criterion is turned into a share of its max, weighted by the rubric, and averaged. The result is a number from 0 to 100.
-2. **Adjust for each judge's habits.** For each judge, the tool works out their own average and how spread out their scores are. Each score then becomes "how far above or below this judge's own average is it?" (a z-score).
+2. **Adjust for each judge's habits.** For each judge, the tool works out their own average and how spread out their scores are. Each score then becomes "how far above or below this judge's own average is it?" (a z-score). This only happens for a judge with at least 3 scores whose totals spread by more than 2 points out of 100. Any other judge keeps their raw totals, and the page says why. With fewer scores, or scores that barely differ, the adjustment would stretch tiny gaps into big ones.
 3. **Put everyone back on one scale.** Those positions are mapped onto the average and spread of all scores together. A harsh judge and a lenient judge now have the same pull.
 4. **Leave out conflicts.** A score from a judge who declared a conflict with that entry is removed before anything else is worked out.
 5. **Rank.** An entry's score is the mean of its adjusted scores. Ties are broken by the higher median, then more judges, then the first rubric criterion. If two entries are still level after all that, they share the rank and both are marked "Tied". There is no silent ordering.
@@ -44,7 +44,7 @@ Amina's 60 is 1.22 spreads above her own average. On the shared scale that is 65
 - **Needs another judge:** fewer judges than the number you set (2 by default). The "Needs another judge" panel suggests who should score it: judges with the fewest scores, no conflict, and who have not seen it yet.
 - **Judges disagree:** the adjusted scores for an entry are spread by more than the limit you set (15 points by default). Worth a conversation before you announce.
 - **Conflict removed:** a declared conflict took a score out.
-- **Raw score used:** a judge with only one score, or the same total for every entry, cannot be adjusted. Their raw total is used, and the Judges panel says why.
+- **Raw score used:** a judge with fewer than 3 scores, or whose totals spread by 2 points or less out of 100, is not adjusted. Their raw totals are used, and the Judges panel says why.
 - **Tied:** still level after every tie-break.
 
 The Judges panel shows each judge's load, the average they gave, and how far they sit from the other judges on the same entries. Eight points or more below is marked harsh, eight or more above is lenient. That is information, not a telling off: the adjustment already handles it.
@@ -117,7 +117,8 @@ All the logic lives in `judging.js`, with no DOM or network code, so it can be t
 ## Limits
 
 - The adjustment assumes each judge saw a fair mix of strong and weak entries. If one judge only saw the weakest five, their best will still be pushed up as if it were a strong entry. Spread entries across judges at random where you can.
-- A judge needs at least two scores, with some difference between them, to be adjusted. With very few scores per judge the adjustment is rough.
+- A judge is only adjusted with at least 3 scores whose totals spread by more than 2 points out of 100. Otherwise their raw totals are used, and the page says why. Even at 3 or 4 scores the adjustment is rough. Both numbers are `minScoresToAdjust` and `minJudgeSpread` in the `DEFAULTS` object at the top of `judging.js`.
+- An entry with fewer judges than the minimum still gets a rank and can win. It is flagged "Needs another judge" in the results and in the winners list. Add a judge before you announce.
 - Adjusted scores are capped at 0 and 100, so two extreme scores can end up level at the cap.
 - The first-criterion tie-break uses raw marks, so it can still carry a judge's habits. It only matters after score, median and judge count are all level.
 - Scores are compared at one decimal place, the same as shown on screen. Two entries that both show 62.3 count as level and go to the tie-breaks.

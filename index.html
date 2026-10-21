@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Judging Desk: fair rankings from your judges' scores</title>
+  <meta name="description" content="Rank hackathon and competition entries fairly. Evens out harsh and lenient judges, removes conflicts of interest, flags entries that need another judge and explains every rank. Runs in your browser.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a4fa8'/%3E%3Cpath d='M8 23h16M11 23V14M16 23V9M21 23v-6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap">
+      <h1>Judging Desk</h1>
+      <p class="lead">Fair rankings from your judges' scores. It evens out harsh and lenient judges, leaves out conflicts of interest and shows which entries still need a judge.</p>
+      <p class="privacy">Your data stays on this device. Everything runs in your browser. Nothing is uploaded.</p>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="card no-print" aria-labelledby="load-h">
+      <div class="head-row">
+        <h2 id="load-h">1. Load the scores</h2>
+        <button id="sample" type="button" class="btn btn-ghost">Load the sample</button>
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label for="entries">Entries CSV</label>
+          <p class="hint" id="entries-hint">Columns: <code>id, name, track, team</code>. Track and team are optional.</p>
+          <textarea id="entries" rows="8" wrap="off" spellcheck="false" aria-describedby="entries-hint"></textarea>
+          <input id="entries-file" type="file" accept=".csv,text/csv" class="visually-hidden">
+          <label class="btn btn-ghost btn-file" for="entries-file">Upload entries CSV</label>
+        </div>
+        <div class="field">
+          <label for="scores">Scores CSV</label>
+          <p class="hint" id="scores-hint">One row per judge per entry: <code>judge, entry_id</code>, then one column per criterion.</p>
+          <textarea id="scores" rows="8" wrap="off" spellcheck="false" aria-describedby="scores-hint"></textarea>
+          <input id="scores-file" type="file" accept=".csv,text/csv" class="visually-hidden">
+          <label class="btn btn-ghost btn-file" for="scores-file">Upload scores CSV</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card no-print" aria-labelledby="rules-h">
+      <h2 id="rules-h">2. Rubric and settings</h2>
+      <div class="pair">
+        <div>
+          <h3 id="rubric-h">Rubric</h3>
+          <p class="hint" id="rubric-empty">The criteria appear here once the scores have a header row.</p>
+          <div class="table-scroll">
+            <table id="rubric" class="rubric" aria-labelledby="rubric-h" hidden>
+              <thead><tr><th scope="col">Criterion</th><th scope="col">Weight</th><th scope="col">Max score</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint">Weights are relative: 3 and 1 means the first counts three times as much.</p>
+          <input id="rubric-file" type="file" accept=".csv,text/csv" class="visually-hidden">
+          <label class="btn btn-ghost btn-file" for="rubric-file">Import rubric CSV</label>
+        </div>
+        <div class="settings">
+          <div class="field">
+            <label for="min-judges">Judges needed per entry</label>
+            <input id="min-judges" type="number" min="1" max="20" step="1" value="2" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="spread">Flag disagreement above</label>
+            <p class="hint" id="spread-hint">Spread between judges, in points out of 100.</p>
+            <input id="spread" type="number" min="1" max="100" step="1" value="15" inputmode="numeric" aria-describedby="spread-hint">
+          </div>
+          <div class="field">
+            <label for="conflicts">Conflicts of interest</label>
+            <p class="hint" id="conflicts-hint">One per line: <code>judge, entry_id</code>. That judge's score for that entry is left out.</p>
+            <textarea id="conflicts" rows="3" spellcheck="false" aria-describedby="conflicts-hint"></textarea>
+          </div>
+        </div>
+      </div>
+      <button id="rank" type="button" class="btn btn-primary">Rank entries</button>
+      <div id="errors" role="alert" class="notice notice-alert" hidden></div>
+    </section>
+
+    <div id="results" hidden>
+      <section class="card" aria-labelledby="results-h">
+        <h2 id="results-h" tabindex="-1">3. Results</h2>
+        <p id="summary" class="summary"></p>
+        <details id="issues" class="notice" hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <div class="toolbar">
+          <div class="field field-inline">
+            <label for="track">Show</label>
+            <select id="track"><option value="">All tracks</option></select>
+          </div>
+          <div class="actions">
+            <button id="download" type="button" class="btn btn-ghost">Download results CSV</button>
+            <button id="print" type="button" class="btn btn-ghost">Print results</button>
+          </div>
+        </div>
+        <table id="table" class="results stack">
+          <caption class="visually-hidden">Ranked entries</caption>
+          <thead>
+            <tr><th scope="col">Rank</th><th scope="col">Entry</th><th scope="col" class="num">Score</th><th scope="col" class="num">Raw</th><th scope="col" class="num">Judges</th><th scope="col" class="num">Spread</th><th scope="col">Flags</th><th scope="col" class="no-print"><span class="visually-hidden">Details</span></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="hint">Score is the mean of each judge's adjusted score. Raw is the mean before adjusting. Spread is how far apart the judges were.</p>
+      </section>
+
+      <section class="card" id="winners-card" aria-labelledby="winners-h">
+        <h2 id="winners-h">Winners by track</h2>
+        <div id="winners" class="winners"></div>
+      </section>
+
+      <section class="card" aria-labelledby="judges-h">
+        <h2 id="judges-h">Judges</h2>
+        <p class="hint">Compared with the other judges on the same entries. Harsh or lenient is fine: the adjusted score takes care of it.</p>
+        <table id="judges" class="stack">
+          <thead><tr><th scope="col">Judge</th><th scope="col" class="num">Scored</th><th scope="col" class="num">Average given</th><th scope="col">Compared with others</th><th scope="col">Reading</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="card no-print" aria-labelledby="cover-h">
+        <h2 id="cover-h">Needs another judge</h2>
+        <div id="coverage"></div>
+      </section>
+    </div>
+
+    <section class="card no-print" aria-labelledby="help-h">
+      <h2 id="help-h">How the score works</h2>
+      <ol class="steps">
+        <li>Each judge's criteria are turned into one total out of 100, using the rubric weights.</li>
+        <li>Each judge's totals are compared with that judge's own average. A 70 from a judge who usually gives 50 counts for more than a 70 from a judge who usually gives 85.</li>
+        <li>Those positions are put back on one shared scale, so every judge has the same pull.</li>
+        <li>Scores from a declared conflict are left out. The entry's score is the mean of what is left.</li>
+        <li>Ties are settled by the higher median, then more judges, then the first criterion. If still level, the entries share the rank.</li>
+      </ol>
+      <p>The full explanation, with a worked example, is in the <a href="https://github.com/bytemel/judging-desk#how-the-scoring-works">README</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot no-print">
+    <p>Judging Desk is free and open source (MIT). Built by Timothy Mwangi.</p>
+  </footer>
+  <p class="print-only print-note" id="print-note"></p>
+  <div id="live" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>

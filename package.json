@@ -1,0 +1,15 @@
+{
+  "name": "judging-desk",
+  "version": "1.0.0",
+  "description": "Fair rankings for hackathons and competitions from your judges' scores: evens out harsh and lenient judges, leaves out conflicts, flags entries that need another judge and explains every rank. Runs in the browser.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Timothy Mwangi",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

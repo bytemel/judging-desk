@@ -4,9 +4,9 @@ Fair rankings for hackathons and competitions from your judges' scores. It evens
 
 **Live demo:** https://bytemel.github.io/judging-desk/ (press "Load the sample")
 
-Everything runs in your browser. Your files are never uploaded: there is no server, no account, no tracking and no network call of any kind.
+Everything runs in your browser. Your files are never uploaded: there is no server, no account, no tracking and no network call of any kind. Your work is saved on your own device as you go, so a refresh or a closed tab mid-event loses nothing.
 
-![Judging Desk results for the sample competition, with one entry opened to show each judge's raw and adjusted score](docs/screenshot.png)
+![Judging Desk results for the sample competition: the ranked entries with their scores, judges, spread and flags](docs/screenshot.png)
 
 ## Why I built this
 
@@ -41,7 +41,7 @@ Amina's 60 is 1.22 spreads above her own average. On the shared scale that is 65
 
 ### What gets flagged
 
-- **Needs another judge:** fewer judges than the number you set (2 by default). The "Needs another judge" panel suggests who should score it: judges with the fewest scores, no conflict, and who have not seen it yet.
+- **Needs another judge:** fewer judges than the number you set (2 by default). Such an entry still gets a rank in the full list, but it is kept off the winners podium. The podium shows it as "Held back" with the place it would take, and the next entry with enough judges moves up. Add a judge and it takes its place. The "Needs another judge" panel suggests who should score it: judges with the fewest scores, no conflict, and who have not seen it yet.
 - **Judges disagree:** the adjusted scores for an entry are spread by more than the limit you set (15 points by default). Worth a conversation before you announce.
 - **Conflict removed:** a declared conflict took a score out.
 - **Raw score used:** a judge with fewer than 3 scores, or whose totals spread by 2 points or less out of 100, is not adjusted. Their raw totals are used, and the Judges panel says why.
@@ -91,6 +91,8 @@ Problems in the files are listed in plain words with the line number: an entry i
 
 **Download results CSV** gives you `rank, entry_id, entry, track, track_rank, normalised, raw, judges, spread, flags`. **Print results** gives a plain black and white page with the winners per track first.
 
+**Save session file** and **Open session file** move the whole session (both lists, rubric, settings and conflicts) to another laptop as one JSON file. **Clear saved data** removes the session from this device. On a phone, the page jumps to the results after ranking and folds the input steps away; **Edit scores and settings** brings them back.
+
 The sample in `sample/` is a made-up design competition: 18 entries, 3 tracks, 5 judges and 4 criteria. Every name in it is fictional. It has one harsh judge, one lenient judge, two entries with only one judge, one conflict, one disagreement and one tie, so every feature shows up.
 
 ## Quick start
@@ -106,6 +108,8 @@ npm start            # or: node serve.js
 
 There is no install step and no dependencies. Node 20 or newer is only needed for the local server and the tests. Opening `index.html` straight from disk will not work, because browsers block ES modules on `file://` pages.
 
+To host your own copy, fork the repo and turn on GitHub Pages (Settings, Pages, deploy from the `main` branch, root folder). Any static host works the same way.
+
 ## Run the tests
 
 ```sh
@@ -118,12 +122,12 @@ All the logic lives in `judging.js`, with no DOM or network code, so it can be t
 
 - The adjustment assumes each judge saw a fair mix of strong and weak entries. If one judge only saw the weakest five, their best will still be pushed up as if it were a strong entry. Spread entries across judges at random where you can.
 - A judge is only adjusted with at least 3 scores whose totals spread by more than 2 points out of 100. Otherwise their raw totals are used, and the page says why. Even at 3 or 4 scores the adjustment is rough. Both numbers are `minScoresToAdjust` and `minJudgeSpread` in the `DEFAULTS` object at the top of `judging.js`.
-- An entry with fewer judges than the minimum still gets a rank and can win. It is flagged "Needs another judge" in the results and in the winners list. Add a judge before you announce.
+- An entry with fewer judges than the minimum still gets a rank in the full list, flagged "Needs another judge". It cannot place on a podium until it has enough judges.
 - Adjusted scores are capped at 0 and 100, so two extreme scores can end up level at the cap.
 - The first-criterion tie-break uses raw marks, so it can still carry a judge's habits. It only matters after score, median and judge count are all level.
 - Scores are compared at one decimal place, the same as shown on screen. Two entries that both show 62.3 count as level and go to the tie-breaks.
 - It ranks what is in the files. It does not know if a judge was rushed, tired or unsure. The flags are prompts to look again, not verdicts.
-- Nothing is saved. Reload the page and you load the files again. That is on purpose.
+- The session is saved in this browser only (localStorage). Another browser or device starts empty unless you open a session file. Clear saved data on a shared laptop when the event is over.
 
 ## License
 

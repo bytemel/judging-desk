@@ -286,6 +286,20 @@ export function rankEntries(list, firstCriterion = "the first criterion") {
   return { order: sorted, ranks: out };
 }
 
+// Top three places for a podium. Only entries with enough judges can place: an entry scored by fewer judges
+// than asked for is held back with the place it would take, so nobody announces a provisional winner.
+// Places are re-ranked among the eligible entries, so the next entry with enough judges moves up.
+export function podium(list, minJudges, firstCriterion) {
+  const eligible = list.filter((r) => r.count >= minJudges);
+  const { order, ranks } = rankEntries(eligible, firstCriterion);
+  const places = order.map((r) => ({ entry: r, place: ranks.get(r.id).rank, tied: ranks.get(r.id).tied })).filter((p) => p.place <= 3);
+  const all = rankEntries(list, firstCriterion);
+  const held = all.order
+    .filter((r) => r.count < minJudges && all.ranks.get(r.id).rank <= 3)
+    .map((r) => ({ entry: r, place: all.ranks.get(r.id).rank, need: minJudges - r.count }));
+  return { places, held };
+}
+
 // Suggest judges for entries with too few scores: lowest load first, never a conflicted judge,
 // never someone who already scored it. Each pick counts towards that judge's load for the next entry.
 export function suggestJudges(entries, judges, scored, conflicts, minJudges) {
@@ -419,7 +433,7 @@ export function analyse({
 
   const scoredKeys = new Set(checked.scores.map((s) => `${s.judgeKey}|${keyOf(s.entryId)}`));
   const coverage = suggestJudges(results, judges, scoredKeys, conflictKeys, minJudges);
-  const winners = Object.fromEntries(tracks.map((t) => [t, order.filter((r) => r.track === t && r.trackRank !== null && r.trackRank <= 3).sort((a, b) => a.trackRank - b.trackRank)]));
+  const winners = Object.fromEntries(["", ...tracks].map((t) => [t, podium(scoredOnce.filter((r) => !t || r.track === t), minJudges, label)]));
 
   return {
     issues, rubric: used, entries: order, judges, coverage, tracks, winners,

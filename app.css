@@ -1,0 +1,126 @@
+/* Judging Desk: its own hue and logo glyph, then the rules only this tool needs. Shared base in style.css. */
+:root { --h: 290; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 23h16M11 23V14M16 23V9M21 23v-6' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+
+/* Header bar with the clickable logo (shared by the tools) */
+.bar { position: sticky; top: 0; z-index: 20; background: color-mix(in oklab, var(--bg) 92%, transparent); border-bottom: 1px solid var(--line); }
+@supports (backdrop-filter: blur(8px)) { .bar { backdrop-filter: saturate(1.4) blur(10px); } }
+.bar-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
+.logo { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; font-size: 1.02rem; }
+.logo::before { content: ""; width: 1.55rem; height: 1.55rem; border-radius: 7px; flex: none; background: var(--accent) var(--glyph) center / 100% no-repeat; }
+.nav { display: flex; gap: 0.25rem; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.8rem; border-radius: var(--radius-sm); color: var(--muted); text-decoration: none; font-weight: 500; font-size: 0.95rem; }
+.nav a:hover { color: var(--ink); background: var(--surface-2); }
+html { scroll-padding-top: 4.75rem; }
+
+/* Small additions to the shared base: no text under 13px, and an info notice that is not the amber warning */
+th { font-size: 0.8125rem; }
+th, td.num { overflow-wrap: normal; }
+td.num { white-space: nowrap; }
+.notice-info { background: var(--accent-soft); color: var(--ink); }
+.notice-info .btn { background: var(--surface); }
+.saved-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.saved-row p { margin: 0; flex: 1 1 16rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; font-size: 0.95rem; cursor: pointer; }
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media print { .bar { display: none; } }
+
+.intro { padding: 2rem 0 1.5rem; }
+.intro h1 { margin-bottom: 0.75rem; }
+.btn-file { justify-self: start; }
+input[type="file"]:focus-visible + .btn { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rubric input { max-width: 7rem; }
+.rubric td, .rubric th { vertical-align: middle; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-scroll { overflow-x: auto; }
+textarea[wrap="off"] { overflow-x: auto; white-space: pre; }
+.label { font-weight: 600; font-size: 0.95rem; }
+.setup-done { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.setup-done p { margin: 0; }
+
+.results .rank { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.results .name { font-weight: 600; display: block; }
+.sub { color: var(--muted); font-size: 0.88rem; display: block; }
+.score { font-weight: 700; }
+.why-row > td { background: var(--bg); padding: 0.9rem; }
+.why-row table { font-size: 0.9rem; background: var(--surface); border-radius: var(--radius-sm); }
+.why-row p, .why-row ul { margin: 0.6rem 0 0; }
+.why-row ul { padding-left: 1.2rem; }
+
+.winners { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+.winners h3 { margin-bottom: 0.4rem; }
+.winners ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.winners li { display: flex; gap: 0.6rem; align-items: baseline; }
+.winners .place { font-weight: 700; min-width: 2.2rem; font-variant-numeric: tabular-nums; }
+.winners .held { margin: 0.6rem 0 0; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--warn); font-size: 0.92rem; }
+.winners .held p { margin: 0; }
+
+.cover { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.cover li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; }
+.cover p { margin: 0.25rem 0 0; }
+.steps { padding-left: 1.3rem; max-width: 72ch; }
+.steps li { margin-bottom: 0.4rem; }
+.session-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+@media (max-width: 959px) {
+  .stack > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stack, .stack > tbody { display: block; width: 100%; }
+  .stack > tbody > tr { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; position: relative; border-bottom: 1px solid var(--line); padding: 0.75rem 0 0.75rem 2.6rem; }
+  .stack > tbody > tr > td, .stack > tbody > tr > th { display: block; border: 0; padding: 0; text-align: left; flex: 0 0 auto; }
+  .stack > tbody > tr > td:empty, .stack > tbody > tr > td:has(> .no-flags) { display: none; }
+  .stack > tbody > tr > td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-weight: 400; }
+  .stack .full, .stack > tbody > tr > th { flex-basis: 100%; }
+  .results .rank { position: absolute; left: 0; top: 0.75rem; font-size: 1.1rem; }
+  .results .rank::before { content: none !important; }
+  .results .why-cell { flex-basis: 100%; padding-top: 0.4rem; }
+  #judges > tbody > tr { padding-left: 0; }
+  .stack > tbody > tr.why-row { display: block; border: 0; padding: 0 0 0.75rem; }
+  .stack > tbody > tr.why-row > td { padding: 0.75rem; border-radius: var(--radius-sm); }
+  .why-row table td, .why-row table th { white-space: nowrap; }
+}
+
+@media (min-width: 720px) {
+  .load-pair { grid-template-rows: auto auto 1fr auto; }
+  .load-pair > .field { grid-row: span 4; grid-template-rows: subgrid; row-gap: 0.4rem; }
+  .winners { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+  .cover { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+}
+
+@media (min-width: 960px) { .results > tbody > tr > td:nth-child(2) { width: 40%; } }
+
+/* Wide screens: the ranking gets the full width, podiums sit side by side, judges and missing judges share a row. */
+@media (min-width: 75rem) {
+  .results-grid:not([hidden]) { display: grid; gap: 0 1.25rem; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: "main main" "win win" "judges cover"; align-items: start; }
+  .r-main { grid-area: main; }
+  .r-win { grid-area: win; }
+  .r-cover { grid-area: cover; }
+  .r-judges { grid-area: judges; }
+  .r-cover .cover { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  @page { margin: 14mm; }
+  #results:not([hidden]) { display: flex; flex-direction: column; }
+  #winners-card { order: -1; }
+  :root { --bg: #fff; --surface: #fff; --surface-2: #fff; --ink: #000; --muted: #333; --line: #999; --line-strong: #999; --accent: #000; --accent-soft: #fff; --warn: #000; --warn-bg: #fff; --alert: #000; --alert-bg: #fff; --ok: #000; --ok-bg: #fff; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .no-print, .skip, .privacy, .lead, .toolbar, .why-row, .why-cell, #issues, .results + .hint { display: none !important; }
+  .card { border: 0; padding: 0; margin: 0 0 1.25rem; box-shadow: none; }
+  .wrap { max-width: none; padding: 0; }
+  .intro { padding: 0 0 0.5rem; }
+  .badge { border: 1px solid #000; background: #fff; color: #000; }
+  .winners .held { border: 1px solid #000; }
+  .stack > thead { position: static; width: auto; height: auto; clip: auto; overflow: visible; display: table-header-group; }
+  .stack { display: table; }
+  .stack > tbody { display: table-row-group; }
+  .stack > tbody > tr { display: table-row; padding: 0; }
+  .stack > tbody > tr > td, .stack > tbody > tr > th { display: table-cell; width: auto; border-bottom: 1px solid #999; padding: 0.3rem 0.4rem; }
+  .results .rank { position: static; }
+  .stack > tbody > tr > td[data-label]::before { content: none; }
+  tr { break-inside: avoid; }
+  .winners { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  a { color: #000; text-decoration: none; }
+}
+#errors { margin: 1rem 0 0; }

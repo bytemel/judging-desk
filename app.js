@@ -2,6 +2,7 @@
 // There are no network calls: files are read with FileReader and the sample is bundled in sample/sample.js.
 import { DEFAULTS, parseEntries, parseScores, parseRubric, parseConflicts, defaultRubric, analyse, resultsCSV, round1 } from "./judging.js";
 import * as sample from "./sample/sample.js";
+import { makeStore } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => {
@@ -21,6 +22,9 @@ const BADGE = { "needs-judge": "warn", "no-scores": "warn", disagree: "alert", c
 
 let rubric = [];
 let result = null;
+let track = "";
+const store = makeStore("judging-desk");
+const phone = matchMedia("(max-width: 719px)");
 
 function announce(msg) {
   $("live").textContent = "";
@@ -96,7 +100,12 @@ function run({ jump = false } = {}) {
   result.issues = [...e.issues, ...s.issues, ...c.issues, ...result.issues];
   $("results").hidden = false;
   render();
-  if (jump) $("results-h").focus();
+  persist();
+  if (jump) {
+    if (phone.matches) showSetup(false);
+    $("results-h").focus({ preventScroll: true });
+    $("results-h").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
   announce(`Ranked ${plural(result.stats.entries, "entry", "entries")}.`);
 }
 
@@ -142,7 +151,6 @@ function whyPanel(r) {
 }
 
 function renderTable() {
-  const track = $("track").value;
   const list = result.entries.filter((r) => !track || r.track === track);
   const body = $("table").tBodies[0];
   body.replaceChildren();
@@ -172,16 +180,23 @@ function renderTable() {
   }
 }
 
+const ORDINAL = ["", "1st", "2nd", "3rd"];
+
+// Only entries with enough judges can place. Held entries are listed under the podium with the place they would take.
 function renderWinners() {
   const tracks = result.tracks.length ? result.tracks : [""];
+  const need = result.settings.minJudges;
   $("winners").replaceChildren(...tracks.map((t) => {
-    const list = t ? result.winners[t] : result.entries.filter((r) => r.rank !== null && r.rank <= 3);
-    const place = (r) => (t ? r.trackRank : r.rank);
-    return el("div", {}, el("h3", { text: t || "Overall" }), list.length
-      ? el("ol", {}, ...list.map((r) => el("li", {},
-        el("span", { class: "place", text: `${place(r)}${(t ? r.trackTied : r.tied) ? "=" : ""}` }),
-        el("span", {}, el("span", { class: "name", text: r.name }), el("span", { class: "sub", text: `${r.id}, score ${fmt(r.normalised)}${r.flags.some((f) => f.code === "needs-judge") ? ", needs another judge" : ""}` })))))
-      : el("p", { class: "hint", text: "No scored entries yet." }));
+    const { places, held } = result.winners[t];
+    const podium = places.length
+      ? el("ol", {}, ...places.map((p) => el("li", {},
+        el("span", { class: "place", text: `${p.place}${p.tied ? "=" : ""}` }),
+        el("span", {}, el("span", { class: "name", text: p.entry.name }), el("span", { class: "sub", text: `${p.entry.id}, score ${fmt(p.entry.normalised)}` })))))
+      : el("p", { class: "hint", text: held.length ? `No entry here has ${plural(need, "judge")} yet.` : "No scored entries yet." });
+    const hold = held.length
+      ? el("div", { class: "held" }, ...held.map((h) => el("p", { text: `Held back: ${h.entry.name} would place ${ORDINAL[h.place] || h.place} but has ${plural(h.entry.count, "judge")}. Add ${plural(h.need, "more judge", "more judges")} to confirm it.` })))
+      : null;
+    return el("div", {}, el("h3", { text: t || "Overall" }), podium, hold);
   }));
 }
 
@@ -225,11 +240,9 @@ function render() {
     box.querySelector("summary").textContent = `${plural(issues.length, "problem")} in the files. Show them`;
     box.querySelector("ul").replaceChildren(...issues.slice(0, 100).map((i) => el("li", { text: i.message })));
   }
-  const select = $("track");
-  const keep = select.value;
-  select.replaceChildren(el("option", { value: "", text: "All tracks" }), ...result.tracks.map((t) => el("option", { value: t, text: t })));
-  select.value = result.tracks.includes(keep) ? keep : "";
-  select.closest(".field").hidden = !result.tracks.length;
+  if (!result.tracks.includes(track)) track = "";
+  renderTrackChips();
+  $("track-field").hidden = !result.tracks.length;
   renderTable();
   renderWinners();
   renderJudges();
@@ -237,27 +250,73 @@ function render() {
   $("print-note").textContent = `Printed from Judging Desk on ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Scores are adjusted for harsh and lenient judges.`;
 }
 
-function download() {
-  const blob = new Blob(["﻿" + resultsCSV(result, { track: $("track").value })], { type: "text/csv;charset=utf-8" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: "judging-results.csv" });
+function renderTrackChips() {
+  $("track").replaceChildren(...["", ...result.tracks].map((t) => {
+    const b = el("button", { type: "button", class: "chip", "aria-pressed": String(t === track), text: t || "All tracks" });
+    b.addEventListener("click", () => { track = t; renderTrackChips(); renderTable(); persist(); });
+    return b;
+  }));
+}
+
+// Session: saved on this device as the organiser works, and as a file to carry to another laptop.
+function snapshot() {
+  return { app: "judging-desk", v: 1, entries: $("entries").value, scores: $("scores").value, conflicts: $("conflicts").value,
+    rubric, minJudges: $("min-judges").value, spread: $("spread").value, ranked: !$("results").hidden, track };
+}
+
+let saving = null;
+function persist() {
+  clearTimeout(saving);
+  saving = setTimeout(() => store.set("session", snapshot()), 300);
+}
+
+function restore(s) {
+  if (!s || s.app !== "judging-desk" || typeof s.scores !== "string" || typeof s.entries !== "string") return false;
+  $("entries").value = s.entries;
+  $("scores").value = s.scores;
+  $("conflicts").value = typeof s.conflicts === "string" ? s.conflicts : "";
+  $("min-judges").value = String(Number(s.minJudges) || DEFAULTS.minJudges);
+  $("spread").value = String(Number(s.spread) || DEFAULTS.spreadThreshold);
+  rubric = Array.isArray(s.rubric)
+    ? s.rubric.filter((r) => r && typeof r.name === "string").map((r) => ({ name: r.name, weight: r.weight === null ? NaN : Number(r.weight), max: r.max === null ? NaN : Number(r.max) }))
+    : [];
+  refreshRubric();
+  track = typeof s.track === "string" ? s.track : "";
+  if (s.ranked) run();
+  return true;
+}
+
+function showSetup(show) {
+  $("setup").hidden = !show;
+  $("setup-done").hidden = show;
+}
+
+function save(name, type, text) {
+  const blob = new Blob([text], { type });
+  const a = el("a", { href: URL.createObjectURL(blob), download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function download() {
+  save("judging-results.csv", "text/csv;charset=utf-8", "﻿" + resultsCSV(result, { track }));
   announce("Results CSV downloaded.");
 }
 
-readInto($("entries-file"), (text) => { $("entries").value = text; announce("Entries loaded."); });
-readInto($("scores-file"), (text) => { $("scores").value = text; refreshRubric(); announce("Scores loaded."); });
+readInto($("entries-file"), (text) => { $("entries").value = text; persist(); announce("Entries loaded."); });
+readInto($("scores-file"), (text) => { $("scores").value = text; refreshRubric(); persist(); announce("Scores loaded."); });
 readInto($("rubric-file"), (text) => {
   const parsed = parseRubric(text);
-  if (parsed.rubric.length) { rubric = parsed.rubric; renderRubric(); rerun(); }
+  if (parsed.rubric.length) { rubric = parsed.rubric; renderRubric(); rerun(); persist(); }
   announce(parsed.issues.length ? parsed.issues.map((i) => i.message).join(" ") : "Rubric imported.");
 });
 let typing = null;
 $("scores").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(refreshRubric, 300); });
 for (const id of ["min-judges", "spread", "conflicts"]) $(id).addEventListener("input", rerun);
-$("track").addEventListener("change", renderTable);
+for (const id of ["entries", "scores", "conflicts", "min-judges", "spread"]) $(id).addEventListener("input", persist);
+$("rubric").addEventListener("input", persist);
 $("rank").addEventListener("click", () => run({ jump: true }));
 $("download").addEventListener("click", download);
 $("print").addEventListener("click", () => window.print());
@@ -269,3 +328,35 @@ $("sample").addEventListener("click", () => {
   renderRubric();
   run({ jump: true });
 });
+$("edit-setup").addEventListener("click", () => { showSetup(true); $("entries").focus(); });
+phone.addEventListener("change", () => { if (!phone.matches) showSetup(true); });
+$("export").addEventListener("click", () => {
+  save("judging-session.json", "application/json", JSON.stringify(snapshot(), null, 1));
+  announce("Session file saved.");
+});
+readInto($("import-file"), (text) => {
+  let s = null;
+  try { s = JSON.parse(text); } catch { /* not JSON: handled below */ }
+  if (!restore(s)) { announce("That file is not a Judging Desk session."); return; }
+  persist();
+  run({ jump: true });
+  announce("Session opened.");
+});
+for (const b of document.querySelectorAll(".clear-saved")) b.addEventListener("click", () => {
+  clearTimeout(saving);
+  clearTimeout(timer);
+  store.clear();
+  for (const id of ["entries", "scores", "conflicts"]) $(id).value = "";
+  $("min-judges").value = String(DEFAULTS.minJudges);
+  $("spread").value = String(DEFAULTS.spreadThreshold);
+  rubric = [];
+  result = null;
+  track = "";
+  renderRubric();
+  $("results").hidden = true;
+  $("restored").hidden = true;
+  showSetup(true);
+  announce("Saved data cleared from this device.");
+});
+
+if (restore(store.get("session"))) $("restored").hidden = false;

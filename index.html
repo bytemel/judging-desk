@@ -6,40 +6,60 @@
   <title>Judging Desk: fair rankings from your judges' scores</title>
   <meta name="description" content="Rank hackathon and competition entries fairly. Evens out harsh and lenient judges, removes conflicts of interest, flags entries that need another judge and explains every rank. Runs in your browser.">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a4fa8'/%3E%3Cpath d='M8 23h16M11 23V14M16 23V9M21 23v-6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235b40a8'/%3E%3Cpath d='M8 23h16M11 23V14M16 23V9M21 23v-6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="site.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap">
-      <h1>Judging Desk</h1>
-      <p class="lead">Fair rankings from your judges' scores. It evens out harsh and lenient judges, leaves out conflicts of interest and shows which entries still need a judge.</p>
-      <p class="privacy">Your data stays on this device. Everything runs in your browser. Nothing is uploaded.</p>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="logo" href="./" data-home>Judging Desk</a>
+      <nav class="nav" aria-label="Main"><a href="https://github.com/bytemel/judging-desk">GitHub</a></nav>
     </div>
   </header>
 
   <main id="main" class="wrap">
+    <section class="intro">
+      <h1>Judging Desk</h1>
+      <p class="lead">Fair rankings from your judges' scores. It evens out harsh and lenient judges, leaves out conflicts of interest and shows which entries still need a judge.</p>
+      <p class="privacy">Your data stays on this device. Everything runs in your browser. Nothing is uploaded.</p>
+    </section>
+
+    <div id="restored" class="notice notice-info saved-row no-print" role="status" hidden>
+      <p>Your last session is back. It is saved on this device only.</p>
+      <button type="button" class="btn clear-saved">Clear saved data</button>
+    </div>
+
+    <div id="setup-done" class="card setup-done no-print" hidden>
+      <p>Scores and settings are loaded.</p>
+      <button id="edit-setup" type="button" class="btn">Edit scores and settings</button>
+    </div>
+
+    <div id="setup">
     <section class="card no-print" aria-labelledby="load-h">
       <div class="head-row">
         <h2 id="load-h">1. Load the scores</h2>
-        <button id="sample" type="button" class="btn btn-ghost">Load the sample</button>
+        <button id="sample" type="button" class="btn">Load the sample</button>
       </div>
-      <div class="pair">
+      <div class="pair load-pair">
         <div class="field">
           <label for="entries">Entries CSV</label>
           <p class="hint" id="entries-hint">Columns: <code>id, name, track, team</code>. Track and team are optional.</p>
           <textarea id="entries" rows="8" wrap="off" spellcheck="false" aria-describedby="entries-hint"></textarea>
           <input id="entries-file" type="file" accept=".csv,text/csv" class="visually-hidden">
-          <label class="btn btn-ghost btn-file" for="entries-file">Upload entries CSV</label>
+          <label class="btn btn-file" for="entries-file">Upload entries CSV</label>
         </div>
         <div class="field">
           <label for="scores">Scores CSV</label>
           <p class="hint" id="scores-hint">One row per judge per entry: <code>judge, entry_id</code>, then one column per criterion.</p>
           <textarea id="scores" rows="8" wrap="off" spellcheck="false" aria-describedby="scores-hint"></textarea>
           <input id="scores-file" type="file" accept=".csv,text/csv" class="visually-hidden">
-          <label class="btn btn-ghost btn-file" for="scores-file">Upload scores CSV</label>
+          <label class="btn btn-file" for="scores-file">Upload scores CSV</label>
         </div>
       </div>
     </section>
@@ -58,7 +78,7 @@
           </div>
           <p class="hint">Weights are relative: 3 and 1 means the first counts three times as much.</p>
           <input id="rubric-file" type="file" accept=".csv,text/csv" class="visually-hidden">
-          <label class="btn btn-ghost btn-file" for="rubric-file">Import rubric CSV</label>
+          <label class="btn btn-file" for="rubric-file">Import rubric CSV</label>
         </div>
         <div class="settings">
           <div class="field">
@@ -79,10 +99,18 @@
       </div>
       <button id="rank" type="button" class="btn btn-primary">Rank entries</button>
       <div id="errors" role="alert" class="notice notice-alert" hidden></div>
+      <div class="session-tools">
+        <button id="export" type="button" class="btn">Save session file</button>
+        <input id="import-file" type="file" accept=".json,application/json" class="visually-hidden">
+        <label class="btn" for="import-file">Open session file</label>
+        <button type="button" class="btn clear-saved">Clear saved data</button>
+      </div>
+      <p class="hint">Your work is saved on this device as you go. A session file moves it to another laptop.</p>
     </section>
+    </div>
 
-    <div id="results" hidden>
-      <section class="card" aria-labelledby="results-h">
+    <div id="results" class="results-grid" hidden>
+      <section class="card r-main" aria-labelledby="results-h">
         <h2 id="results-h" tabindex="-1">3. Results</h2>
         <p id="summary" class="summary"></p>
         <details id="issues" class="notice" hidden>
@@ -90,13 +118,13 @@
           <ul></ul>
         </details>
         <div class="toolbar">
-          <div class="field field-inline">
-            <label for="track">Show</label>
-            <select id="track"><option value="">All tracks</option></select>
+          <div class="field" id="track-field">
+            <span class="label" id="track-label">Show</span>
+            <div class="chips" id="track" role="group" aria-labelledby="track-label"></div>
           </div>
           <div class="actions">
-            <button id="download" type="button" class="btn btn-ghost">Download results CSV</button>
-            <button id="print" type="button" class="btn btn-ghost">Print results</button>
+            <button id="download" type="button" class="btn">Download results CSV</button>
+            <button id="print" type="button" class="btn">Print results</button>
           </div>
         </div>
         <table id="table" class="results stack">
@@ -109,12 +137,12 @@
         <p class="hint">Score is the mean of each judge's adjusted score. Raw is the mean before adjusting. Spread is how far apart the judges were.</p>
       </section>
 
-      <section class="card" id="winners-card" aria-labelledby="winners-h">
+      <section class="card r-win" id="winners-card" aria-labelledby="winners-h">
         <h2 id="winners-h">Winners by track</h2>
         <div id="winners" class="winners"></div>
       </section>
 
-      <section class="card" aria-labelledby="judges-h">
+      <section class="card r-judges" aria-labelledby="judges-h">
         <h2 id="judges-h">Judges</h2>
         <p class="hint">Compared with the other judges on the same entries. Harsh or lenient is fine: the adjusted score takes care of it.</p>
         <table id="judges" class="stack">
@@ -123,7 +151,7 @@
         </table>
       </section>
 
-      <section class="card no-print" aria-labelledby="cover-h">
+      <section class="card r-cover no-print" aria-labelledby="cover-h">
         <h2 id="cover-h">Needs another judge</h2>
         <div id="coverage"></div>
       </section>
@@ -142,9 +170,35 @@
     </section>
   </main>
 
-  <footer class="wrap foot no-print">
-    <p>Judging Desk is free and open source (MIT). Built by Timothy Mwangi.</p>
+  <footer class="foot no-print">
+    <div class="wrap foot-grid">
+      <div>
+        <p class="foot-name">Judging Desk</p>
+        <p>Free and open source (MIT). <a href="https://github.com/bytemel/judging-desk">Source on GitHub</a>.</p>
+        <p>Built by <a href="https://timmwangi.com">Timothy Mwangi</a> in Nairobi.</p>
+        <p>&copy; <span data-year></span> Timothy Mwangi</p>
+      </div>
+      <nav aria-label="More free tools">
+        <p class="foot-h">More free tools</p>
+        <ul class="foot-tools">
+          <li><a href="https://apply-desk-omega.vercel.app/">Apply Desk</a></li>
+          <li><a href="https://ask-the-room.vercel.app/">Ask the Room</a></li>
+          <li><a href="https://mentor-hours.vercel.app/">Mentor Hours</a></li>
+          <li><a href="https://campaign-links-theta.vercel.app/">Campaign Links</a></li>
+          <li><a href="https://event-feedback-ten.vercel.app/">Event Feedback</a></li>
+          <li><a href="https://bytemel.github.io/event-checkin/">Event Check-in</a></li>
+          <li><a href="https://bytemel.github.io/cohort-pulse/">Cohort Pulse</a></li>
+          <li><a href="https://mpesa-match.vercel.app/">M-Pesa Match</a></li>
+          <li><a href="https://paystack-mpesa-kit.vercel.app/">Paystack M-Pesa Kit</a></li>
+          <li><a href="https://bytemel.github.io/sms-kit-kenya/">SMS Kit Kenya</a></li>
+          <li><a href="https://site-launch-check.vercel.app/">Site Launch Check</a></li>
+          <li><a href="https://docent-drab.vercel.app/">Docent</a></li>
+          <li><a href="https://chromewebstore.google.com/detail/tafsiri-live-meeting-tran/jabmecmcfkdnnkkiehnfokifbbfbbkbd">Tafsiri</a></li>
+        </ul>
+      </nav>
+    </div>
   </footer>
+
   <p class="print-only print-note" id="print-note"></p>
   <div id="live" class="visually-hidden" aria-live="polite"></div>
 </body>

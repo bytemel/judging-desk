@@ -211,8 +211,32 @@ test("high disagreement between judges is flagged", () => {
 test("track ranks and winners per track", () => {
   const r = run("judge,entry_id,Idea\nA,A1,9\nA,A2,7\nA,A3,8\nA,B1,3\nA,B2,6");
   assert.deepEqual(r.tracks, ["Poster", "Brand"]);
-  assert.deepEqual(r.winners.Brand.map((x) => [x.id, x.trackRank]), [["B2", 1], ["B1", 2]]);
+  assert.deepEqual(r.winners.Brand.places, []);
+  assert.deepEqual(r.winners.Brand.held.map((h) => [h.entry.id, h.place, h.need]), [["B2", 1, 1], ["B1", 2, 1]]);
+  const one = run("judge,entry_id,Idea\nA,A1,9\nA,A2,7\nA,A3,8\nA,B1,3\nA,B2,6", { minJudges: 1 });
+  assert.deepEqual(one.winners.Brand.places.map((p) => [p.entry.id, p.place]), [["B2", 1], ["B1", 2]]);
+  assert.deepEqual(one.winners[""].places.map((p) => p.entry.id), ["A1", "A3", "A2"]);
   assert.equal(find(r, "B2").rank, 4);
+});
+
+test("an entry with too few judges is held off the podium and the next eligible entry moves up", () => {
+  const r = run("judge,entry_id,Idea\nA,A1,10\nA,A2,6\nB,A2,6\nA,A3,5\nB,A3,5\nA,B1,4\nB,B1,4");
+  assert.equal(find(r, "A1").trackRank, 1);
+  assert.deepEqual(r.winners.Poster.places.map((p) => [p.entry.id, p.place]), [["A2", 1], ["A3", 2]]);
+  assert.deepEqual(r.winners.Poster.held.map((h) => [h.entry.id, h.place, h.need]), [["A1", 1, 1]]);
+  assert.ok(!r.winners[""].places.some((p) => p.entry.id === "A1"));
+  assert.equal(r.winners[""].held[0].entry.id, "A1");
+});
+
+test("the sample: Tamu Bakery Kiosk (one judge) does not win Brand identity", async () => {
+  const sample = await import("../sample/sample.js");
+  const e = parseEntries(sample.entries);
+  const s = parseScores(sample.scores);
+  const r = analyse({ entries: e.entries, scoreRows: s.rows, criteria: s.criteria, rubric: parseRubric(sample.rubric).rubric, conflicts: parseConflicts(sample.conflicts).pairs });
+  const brand = r.winners["Brand identity"];
+  assert.ok(!brand.places.some((p) => p.entry.id === "B05"));
+  assert.equal(brand.places[0].place, 1);
+  assert.ok(brand.held.some((h) => h.entry.id === "B05"));
 });
 
 test("judges are labelled harsh or lenient against the others on the same entries", () => {
